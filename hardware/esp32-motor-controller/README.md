@@ -6,7 +6,7 @@ It provides bi-directional motor control at varying speeds to emasble the testin
 
 ## Operational modes
 
-On startup, the motor output is stopped by driving the PWM signal low (no PWM).
+On startup, the motor output is disabled by driving the PWM signal low (no PWM).
 
 Pressing the joystick enables motor control - moving the joystick right or left provides forward and reverse motor control in relation to the joystick posiution.  Pressing the joystick when the joystick is at the center "neutral" position disables the motor.  Pressing the joystick at any other position acts like an emergency stop (e-stop) stopping the motor immediately and locking out any controller functions for 5 seconds.
 
