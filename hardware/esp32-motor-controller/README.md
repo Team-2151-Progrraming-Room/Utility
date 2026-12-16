@@ -4,12 +4,12 @@ This controller variation uses a Lilygo T-Display-S3 module to provide both a gr
 
 The following commercial parts are needed:
 
-* [Lilygo T-Display-S3] (https://www.amazon.com/dp/B09J112YR7)
-* [Joystick module] (https://www.amazon.com/dp/B0F6SXBGMK)
-* [5V regulator (common LM 2596 variant)] https://www.ebay.com/itm/227416244917)
-* [3-pin Molex SL panel mount housing] (https://www.mouser.com/en/ProductDetail/Molex/70107-0037)
-* [(2) Anderson Power Pole bonded connector housings  with 45A contacts] (https://powerwerx.com/anderson-powerpole-connectors-45amp-bonded)
-* [(6) #4 1" screws (suitable for plastic)] (https://www.mcmaster.com/90380A275)
+* Lilygo T-Display-S3 (https://www.amazon.com/dp/B09J112YR7)
+* Joystick module (https://www.amazon.com/dp/B0F6SXBGMK)
+* 5V regulator (this is a very common LM 2596 variant) https://www.ebay.com/itm/227416244917)
+* 3-pin Molex SL panel mount housing (https://www.mouser.com/en/ProductDetail/Molex/70107-0037)
+* (2) Anderson Power Pole bonded connector housings  with 45A contacts (https://powerwerx.com/anderson-powerpole-connectors-45amp-bonded)
+* (6) #4 1" screws (suitable for plastic) (https://www.mcmaster.com/90380A275)
 * (4) 1.2mm x 4mm long self tapping screws (old laptops are loaded with these sized screws)
 
 
