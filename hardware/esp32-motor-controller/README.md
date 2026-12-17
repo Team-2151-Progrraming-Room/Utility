@@ -1,8 +1,13 @@
-# ESP32-motor-controller
+ T-Display-S3 PWM Motor Controller (FRC Team 2151)
 
-This controller variation uses a Lilygo T-Display-S3 module to provide both a graphical display and a user interface for controlling common FRC motors via PWM.
+CircuitPython firmware that turns a LilyGO T-Display-S3 into a servo-style PWM
+controller for a SPARK MAX or Talon-series controller (including TalonFX and TalonFXS), with a speed input, configuration via joystick input, an enable/disable switch, and a status display.
 
-It provides bi-directional motor control at varying speeds to emasble the testing of mechanisms without require softwware.
+It provides bi-directional motor control at varying speeds to enable the testing of mechanisms without requiring software.
+
+> **CircuitPython version:** tested on **CircuitPython 10.3.2**.
+> **CircuitPython 11.0.0 boot-looped on this board** (the USB serial port kept
+> appearing and disappearing), so stay on 10.3.2.
 
 ## Operational modes
 
@@ -18,7 +23,17 @@ When the motor is disabled, moving the joystick in an up and down direction conf
 
 Any combination of these options can be set to provide a wide range of control options.
 
-## Electrical connections
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `code.py` | Hardware I/O, display drawing, main loop, and the CONFIG section |
+| `motor_logic.py` | Pure control logic (state machine, mapping, debounce, e-stop lockout, GPIO1 arming, display-state decisions). No hardware imports |
+| `test_logic.py` | Desktop tests: `python3 test_logic.py` |
+| `fonts/LeagueGothic-Condensed-72.pcf` | Sans-serif bitmap font for the large text |
+| `BENCH_TEST.md` | Checklist for testing on the real board |
+
+## External Electrical connections
 
 ### Power
 
@@ -30,6 +45,102 @@ The connections are flipped to allow each connection to be made independent of t
 
 The PWM signal is provided at the Molex SL connector at the top of the controller.  The PWM signal is provided at the contact corresponding to the locating arrow on the Molex SL connector housing.  The ground signal is provided at the opposing contact.  The center contact position is N/C.
 
+## Wiring Details
+
+All grounds must be common: T-Display-S3 GND, the input circuit grounds, the
+motor controller GND (PWM cable ground), and 12VDC inputs.
+
+| Board pin | CircuitPython name | Function |
+| --- | --- | --- |
+| GPIO12 | `board.IO12` | PWM output to SPARK MAX / Talon SRX signal. Needs the hardware pull-down so the line stays low during boot (10k resistor to ground should be fine)|
+| GPIO2 | `board.IO2` | Analog speed input, 0-3.3 V, read directly (no divider). 1.65 V = stop - this is the Y joystick axis as mounted in the controller |
+| GPIO1 | `board.IO1` | Analog 3-position mode input, 0-3.3 V, read directly. down < 0.3 V, center about 1.65 V, up > 3.0 V  - this is the X joystick access |
+| GPIO3 | `board.IO3` | Enable/disable pushbutton to GND, active low. Internal pull-up is enabled in software |
+
+Power the board at 12V via either of the red/black pairs of the APP connectors at the end of the handle (all regulation is handled internally). The other conenctor can be used to pass power to the motor and uses a large gauge internal connection to supply full power to the associated motor.  The PWM output is 3.3 V logic, which SPARK MAX and
+Talon-series normally accept.
+
+The onboard buttons (GPIO0, GPIO14) are not used.
+
+## Install
+
+Be sure to install CircuitPython on your board before performing the following steps!
+
+See `Installing CircuitPython on the LilyGO T-Display-S3` later in this document for details.
+
+
+Copy to the `CIRCUITPY` drive:
+
+```
+CIRCUITPY/
+  code.py
+  motor_logic.py
+  lib/
+    adafruit_display_text/      (bitmap_label, label, ...)
+    adafruit_bitmap_font/       (bdf, pcf, bitmap_font, ...)
+    adafruit_ticks.mpy
+  fonts/
+    LeagueGothic-Condensed-72.pcf
+```
+
+
+### Font Details
+
+`LeagueGothic-Condensed-72.pcf` is the file `lib/font_league_gothic_condensed_72_latin1/font.pcf`
+from the Adafruit CircuitPython Fonts bundle, release 20250418.0.0:
+<https://github.com/adafruit/circuitpython-fonts/releases/tag/20250418.0.0>
+
+If the font file (or `adafruit_bitmap_font`) is missing, the firmware falls back
+to the built-in `terminalio.FONT`, scaled up.
+
+## Code CONFIG section
+
+All settings are named constants at the top of `code.py`, between the
+`CONFIG` and `END CONFIG` banners. Items marked "cfg" in the requirements:
+
+| Constant | Default | Meaning |
+| --- | --- | --- |
+| `PWM_FULL_REVERSE_US`, `PWM_NEUTRAL_US`, `PWM_FULL_FORWARD_US` | 1000, 1500, 2000 | Pulse widths at 50 Hz |
+| `SPEED_FULL_REVERSE_V` / `SPEED_FULL_FORWARD_V` | 0.3 / 3.0 | Speed input full-scale thresholds |
+| `SPEED_DEADBAND_CENTER_V`, `SPEED_DEADBAND_HALF_WIDTH_V` | 1.65, 0.1 | Speed stop zone 1.55-1.75 V |
+| `SPEED_SAMPLES` | 8 | ADC readings averaged for speed |
+| `MODE_DOWN_V`, `MODE_UP_V` | 0.3, 3.0 | GPIO1 down / up thresholds |
+| `MODE_CENTER_V`, `MODE_CENTER_HALF_WIDTH_V` | 1.65, 0.1 | GPIO1 center zone (separate from speed deadband) |
+| `MODE_SAMPLES` | 8 | ADC readings averaged for GPIO1 |
+| `ENABLE_DEBOUNCE_MS` | 30 | Debounce before enabling (disable is immediate) |
+| `ESTOP_LOCKOUT_S` | 5.0 | Enable lockout after an e-stop |
+| `LOG_STEEPNESS` | 3.0 | k in (e^(k*x) - 1) / (e^k - 1); near 0 = linear |
+| `HALF_POWER_SCALE` | 0.5 | Half-power multiplier |
+| `DISPLAY_ROTATION` | 180 | Board default is 0 (landscape); 180 rotates it 180 degrees |
+| `COLOR_DISABLED_BG` | 0xB40000 | Medium red, RGB(180, 0, 0) |
+| `COLOR_YELLOW`, `COLOR_FORWARD_BAR`, `COLOR_REVERSE_BAR` | yellow, green, red | Running screens |
+| `FONT_PATH` | `/fonts/LeagueGothic-Condensed-72.pcf` | Bitmap font file |
+| `STOPPED_TEXT_HEIGHT_FRAC`, `STOPPED_MAX_SCALE` | 0.75, 2 | STOPPED / E-STOPPED target height and max integer scale |
+| `PERCENT_TEXT_HEIGHT_FRAC`, `PERCENT_MAX_SCALE` | 0.75, 2 | Percent text |
+| `MODE_LINE_SCALE`, `COUNTDOWN_SCALE` | 1, 1 | Mode line and countdown |
+| `FALLBACK_*_SCALE` | 6, 6, 2, 3 | Scales used with terminalio fallback |
+| `TEXT_MARGIN_PX`, `TEXT_GAP_PX` | 4, 4 | Side margin and vertical gap |
+
+Text scale is an integer (bitmap fonts can only be scaled by whole numbers).
+The scale used is the largest one up to the max that fits the width.
+
+## Behaviour summary
+
+- Power-up: output disabled (no pulses, line low), Linear, Half. Screen: red, STOPPED, "Linear / Half".
+- Press GPIO3 while the speed input is in the deadband and held for the debounce time: enabled.
+- Press GPIO3 while enabled: disabled immediately on the first low reading.
+  - Speed outside the deadband: e-stop. Screen shows E-STOPPED and a countdown; enable and GPIO1 are blocked for 5 s.
+  - Speed inside the deadband: normal disable, STOPPED screen, re-enable allowed after debounce.
+- GPIO1 (only while disabled and not locked out): entering up toggles Linear/Log, entering down toggles Full/Half. It must be seen at center after power-up, after any disable, and after a lockout ends. After that, direct up-to-down or down-to-up moves count.
+- The press that enables is ignored while still held, so holding the button does not immediately disable again. Release it before the next press.
+- A switch held low at power-up is ignored until it has been released once.
+
+## Desktop tests
+
+```bash
+python3 test_logic.py
+python3 -m py_compile code.py motor_logic.py
+```
 
 ## Bill of Materials
 
@@ -82,15 +193,8 @@ esptool.py --chip esp32s3 --port COM5 write_flash -z 0x0 firmware.bin
 Replace `COM5` and `firmware.bin` with your port and file name
 
 ## 4. Finish
-1. Press **RST** (or unplug and re-plug the USB cable to avoid opening the case).
+1. Unplug and re-plug the USB cable
 2. A `CIRCUITPY` drive appears
-3. Use a serial console (Mu, Thonny, or PuTTY) to reach the REPL (CircuitPython's interactive Python prompt - Read-Eval-Print Loop)
+3. Use a serial console (Mu, Thonny, or PuTTY) to reach the REPL (CircuitPython's interactive Python prompt - Read-Eval-Print Loop) if needed
 
-# Installing the motor controller software
-
-
-1. Copy `code.py`, `motor_logic.py`, and `test_logic.py` to the root of `CIRCUITPY`
-2. Copy the `fonts/` directory contents to `/font/` on the board
-3. Copy the `lib/` directory contents to `/lib` on the board
-4. Work through `BENCH_TEST.md` with a pot and a scope or meter (if available) before connecting a motor controller
 
