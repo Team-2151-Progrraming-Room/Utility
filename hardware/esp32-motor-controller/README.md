@@ -52,22 +52,26 @@ A case is available at (https://cad.onshape.com/documents/25abab2971200e9470c599
 # Installing CircuitPython on the LilyGO T-Display-S3
 
 ## 1. Download the firmware
-Download the latest stable `.bin` from the
-[CircuitPython LilyGO T-Display-S3 page](https://circuitpython.org/board/lilygo_tdisplay_s3/).
+Download the 10.3.2 `.bin` from the
+[CircuitPython LilyGO T-Display-S3 page](https://circuitpython.org/board/lilygo_tdisplay_s3/) - yoiu may need to go into archived versions to find this release
 
 ## 2. Enter bootloader mode
-Hold the **BOOT** button (GPIO0), then tap **RST**, or plug in USB while holding BOOT, and release.
-The board appears as a serial port.
+Hold the **BOOT** button (GPIO0), then tap **RST**, or plug in USB while holding BOOT, and release
+The board appears as a serial port
 
-The small hole in the top part of the case allows the use of a paperclip to reach the **BOOT** button without disassembly of the controller.
+The small hole in the top part of the case allows the use of a paperclip to reach the **BOOT** button without disassembly of the controller
+
+Note:  The display will be dark during this entire operation.
 
 ## 3. Flash the firmware
 
 ### Option A: Browser (easiest)
-1. Open the [Adafruit WebSerial ESPTool](https://adafruit.github.io/Adafruit_WebSerial_ESPTool/) in Chrome or Edge.
-2. Click **Connect** and select the port.
-3. Click **Erase**.
-4. Program the `.bin` file at offset `0x0`.
+1. Open the [Adafruit WebSerial ESPTool](https://adafruit.github.io/Adafruit_WebSerial_ESPTool/) in Chrome, Brave, or Edge
+2. Click **Connect** and select the port
+3. Click **Erase**
+4. Program the `.bin` file at offset `0x0`
+
+Note:  11.0.0 of CircuitPython seems to have trouble with this board (continuous rebooting) - use 10.3.2.
 
 ### Option B: Command line
 ```bash
@@ -75,13 +79,18 @@ pip install esptool
 esptool.py --chip esp32s3 --port COM5 erase_flash
 esptool.py --chip esp32s3 --port COM5 write_flash -z 0x0 firmware.bin
 ```
-Replace `COM5` and `firmware.bin` with your port and file name.
+Replace `COM5` and `firmware.bin` with your port and file name
 
 ## 4. Finish
 1. Press **RST** (or unplug and re-plug the USB cable to avoid opening the case).
-2. A `CIRCUITPY` drive appears.
-3. Put your program in `code.py`.
-4. Use a serial console (Mu, Thonny, or PuTTY) to reach the REPL.
+2. A `CIRCUITPY` drive appears
+3. Use a serial console (Mu, Thonny, or PuTTY) to reach the REPL (CircuitPython's interactive Python prompt - Read-Eval-Print Loop)
 
-> The built-in display is available as `board.DISPLAY`.
+# Installing the motor controller software
+
+
+1. Copy `code.py` and `motor_logic.py` to the root of `CIRCUITPY`
+2. Copy `fonts/LeagueGothic-Condensed-72.pcf` to `/fonts/` on the board
+3. Run `circup install adafruit_display_text adafruit_bitmap_font adafruit_ticks`
+4. Work through `BENCH_TEST.md` with a pot and a scope or meter (if available) before connecting a motor controller
 
