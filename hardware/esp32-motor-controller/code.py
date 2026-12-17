@@ -68,7 +68,7 @@ DEFAULT_LOG_MODE = False      # power-up default: Linear
 DEFAULT_HALF_POWER = True     # power-up default: Half
 
 # --- Display ---
-DISPLAY_ROTATION = 180        # cfg  board default is 0 (landscape); 180 = rotated 180
+DISPLAY_ROTATION = 0        # cfg  board default is 0 (landscape); 180 = rotated 180
 SCREEN_WIDTH = 320
 SCREEN_HEIGHT = 170
 COLOR_DISABLED_BG = 0xB40000  # cfg  medium red, about RGB(180, 0, 0)
