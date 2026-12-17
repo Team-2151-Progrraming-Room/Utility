@@ -322,7 +322,7 @@ class Controller:
                 remaining = self.lockout_until - now
                 secs = int(math.ceil(remaining - 1e-9))
                 return DisplayState(SCREEN_ESTOP, "E-STOPPED", countdown=max(secs, 1))
-            return DisplayState(SCREEN_DISABLED, "STOPPED", mode_text=self.mode_text())
+            return DisplayState(SCREEN_DISABLED, "DISABLED", mode_text=self.mode_text())
         pct = round_percent(self.output)
         if pct == 0:
             return DisplayState(SCREEN_ENABLED_STOPPED, "STOPPED")
@@ -332,3 +332,59 @@ class Controller:
         if self.output > 0:
             return DisplayState(SCREEN_FORWARD, text, bar_width=bar, percent=pct)
         return DisplayState(SCREEN_REVERSE, text, bar_width=bar, percent=pct)
+
+
+# ---------------------------------------------------------------------
+# Display redraw throttling
+# ---------------------------------------------------------------------
+
+class DisplayThrottle:
+    """Decides when the display should be redrawn.
+
+    - The first state is always drawn.
+    - Changes of screen type, mode line or countdown are drawn on the next
+      call (at most one redraw per loop).
+    - Percent / bar changes on the same running screen are drawn only when at
+      least min_interval_s has passed since the last redraw AND the shown
+      percent differs by at least percent_step.
+    - If the state stops changing (stick held still) while the shown state is
+      stale, it is drawn once min_interval_s has passed, so the final value is
+      never left a step behind.
+    """
+
+    def __init__(self, min_interval_s=0.1, percent_step=2):
+        self.min_interval_s = min_interval_s
+        self.percent_step = max(1, int(percent_step))
+        self.shown = None
+        self.last_draw = None
+        self._prev_key = None
+
+    def should_draw(self, now, ds):
+        key = ds.key()
+        steady = (key == self._prev_key)
+        self._prev_key = key
+
+        if self.shown is None:
+            self._mark(now, ds)
+            return True
+        if key == self.shown.key():
+            return False
+
+        shown = self.shown
+        urgent = (ds.screen != shown.screen
+                  or ds.mode_text != shown.mode_text
+                  or ds.countdown != shown.countdown)
+        if urgent:
+            self._mark(now, ds)
+            return True
+
+        if now - self.last_draw < self.min_interval_s:
+            return False
+        if abs(ds.percent - shown.percent) >= self.percent_step or steady:
+            self._mark(now, ds)
+            return True
+        return False
+
+    def _mark(self, now, ds):
+        self.shown = ds
+        self.last_draw = now

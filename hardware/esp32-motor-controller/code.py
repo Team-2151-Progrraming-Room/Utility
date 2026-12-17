@@ -46,7 +46,7 @@ SPEED_FULL_REVERSE_V = 0.3    # cfg  below this = full reverse
 SPEED_FULL_FORWARD_V = 3.0    # cfg  above this = full forward
 SPEED_DEADBAND_CENTER_V = 1.65   # cfg
 SPEED_DEADBAND_HALF_WIDTH_V = 0.1  # cfg  stop zone = 1.65 +/- 0.1 V
-SPEED_SAMPLES = 8             # cfg  readings averaged per loop
+SPEED_SAMPLES = 4             # cfg  readings averaged per loop (was 8)
 
 # --- Mode input (GPIO1), separate constants from the speed deadband ---
 MODE_DOWN_V = 0.3             # cfg  below this = down
@@ -68,7 +68,7 @@ DEFAULT_LOG_MODE = False      # power-up default: Linear
 DEFAULT_HALF_POWER = True     # power-up default: Half
 
 # --- Display ---
-DISPLAY_ROTATION = 0        # cfg  board default is 0 (landscape); 180 = rotated 180
+DISPLAY_ROTATION = 0          # cfg  0 = flipped orientation on this board; 180 = the other way up
 SCREEN_WIDTH = 320
 SCREEN_HEIGHT = 170
 COLOR_DISABLED_BG = 0xB40000  # cfg  medium red, about RGB(180, 0, 0)
@@ -90,6 +90,10 @@ FALLBACK_STOPPED_SCALE = 6    # cfg  used only if the font file is missing (term
 FALLBACK_PERCENT_SCALE = 6    # cfg
 FALLBACK_MODE_LINE_SCALE = 2  # cfg
 FALLBACK_COUNTDOWN_SCALE = 3  # cfg
+
+# --- Display redraw throttling (keeps the control loop responsive) ---
+DISPLAY_MIN_INTERVAL_S = 0.1  # cfg  minimum time between percent/bar redraws (~10 Hz)
+PERCENT_DISPLAY_STEP = 2      # cfg  redraw running screen when percent changes by >= this
 
 # =====================================================================
 # END CONFIG
@@ -189,6 +193,7 @@ class Display:
 
     def __init__(self):
         self._display = board.DISPLAY
+        self._display.auto_refresh = False   # refresh only after an actual redraw
         self._display.rotation = DISPLAY_ROTATION
         self.w = self._display.width
         self.h = self._display.height
@@ -202,6 +207,10 @@ class Display:
         else:
             stopped_max, pct_max = FALLBACK_STOPPED_SCALE, FALLBACK_PERCENT_SCALE
             mode_scale, cd_scale = FALLBACK_MODE_LINE_SCALE, FALLBACK_COUNTDOWN_SCALE
+        # Red disabled screen says "DISABLED"; sized to fit the width on its own.
+        self.disabled_scale = fit_scale(font, "DISABLED", max_w,
+                                        int(self.h * STOPPED_TEXT_HEIGHT_FRAC), stopped_max)
+        # Yellow "STOPPED" (enabled, speed in deadband) keeps its own size.
         self.stopped_scale = fit_scale(font, "STOPPED", max_w,
                                        int(self.h * STOPPED_TEXT_HEIGHT_FRAC), stopped_max)
         self.estop_scale = fit_scale(font, "E-STOPPED", max_w,
@@ -234,6 +243,8 @@ class Display:
 
         self._display.root_group = self.root
         self._last_key = None
+        self._shown = {}          # label -> (text, scale, color, cx, cy)
+        self.redraw_count = 0
 
     def _label(self, color, scale):
         lbl = Label(self.font, text="", color=color, scale=scale)
@@ -241,105 +252,178 @@ class Display:
         lbl.hidden = True
         return lbl
 
-    def _ink_center_offset(self, lbl):
-        """Distance from the label origin (baseline) up to the middle of the
-        visible ink, in pixels. Label bounding boxes include the font's full
-        ascent/descent, so centering on them shifts caps-only text."""
-        top = None
-        bottom = None
-        for ch in lbl.text:
-            g = self.font.get_glyph(ord(ch))
-            if g is None or not g.height:
-                continue
-            t = g.dy + g.height
-            top = t if top is None else max(top, t)
-            bottom = g.dy if bottom is None else min(bottom, g.dy)
-        if top is None:
-            return 0.0
-        return (top + bottom) / 2.0 * lbl.scale
+    @staticmethod
+    def _ink_extents(lbl):
+        """Visible-ink box of a label, in unscaled pixels relative to the
+        label's own origin: (left, top, right, bottom).
 
-    def _place_center(self, lbl, cx, cy):
-        # Center the visible ink (not the font box) on (cx, cy).
-        # With anchor_point (0.5, 0.5) the library puts the center of the
-        # label's bounding box at anchored_position.
-        bb = lbl.bounding_box  # (x, y, w, h) relative to label origin
-        # Horizontal: center the label bounding box on cx.
-        lbl.anchor_point = (0.5, 0.5)
-        lbl.anchored_position = (int(round(cx)), int(round(cy)))
-        # Vertical: the label origin is the baseline; put the ink middle on cy.
-        lbl.y = int(round(cy + self._ink_center_offset(lbl)))
+        label.bounding_box is NOT the ink: in adafruit_display_text 5.x the
+        bitmap_label bitmap is a "loose" box (font ascent + descent) whose top
+        sits at about -ascent/2, while the glyphs are drawn relative to the
+        baseline. For League Gothic 72 that puts the capitals ~32 px below the
+        bounding-box top, so centering on bounding_box pushes text down.
+        The ink is measured from the label's own bitmap instead, which works
+        for any font (PCF/BDF or terminalio).
+        """
+        tg = None
+        for i in range(len(lbl)):
+            g = lbl[i]
+            for j in range(len(g)):
+                if hasattr(g[j], "bitmap"):
+                    tg = g[j]
+        if tg is None or not lbl.text:
+            bb = lbl.bounding_box
+            return bb[0], bb[1], bb[0] + bb[2], bb[1] + bb[3]
+        bmp = tg.bitmap
+        w, h = bmp.width, bmp.height
+        rows = [y for y in range(h) if any(bmp[x, y] for x in range(w))]
+        cols = [x for x in range(w) if any(bmp[x, y] for y in range(h))]
+        if not rows:
+            bb = lbl.bounding_box
+            return bb[0], bb[1], bb[0] + bb[2], bb[1] + bb[3]
+        return (tg.x + cols[0], tg.y + rows[0],
+                tg.x + cols[-1] + 1, tg.y + rows[-1] + 1)
 
     def _ink_height(self, lbl):
-        return lbl.bounding_box[3] * lbl.scale
+        left, top, right, bottom = self._ink_extents(lbl)
+        return (bottom - top) * lbl.scale
+
+    def _place_center(self, lbl, cx, cy):
+        """Center the visible ink of lbl on (cx, cy).
+
+        Call only after lbl.text and lbl.scale are final. Uses
+        anchor_point=(0.5, 0.5); anchored_position is computed from the
+        label's bounding_box (the library centers that box on
+        anchored_position) and shifted so the ink, not the box, is centered.
+        """
+        lbl.anchor_point = (0.5, 0.5)
+        bb = lbl.bounding_box  # (x, y, w, h), unscaled, relative to origin
+        left, top, right, bottom = self._ink_extents(lbl)
+        s = lbl.scale
+        box_cx = (bb[0] + bb[2] / 2.0) * s
+        box_cy = (bb[1] + bb[3] / 2.0) * s
+        ink_cx = (left + right) / 2.0 * s
+        ink_cy = (top + bottom) / 2.0 * s
+        lbl.anchored_position = (int(round(cx + box_cx - ink_cx)),
+                                 int(round(cy + box_cy - ink_cy)))
+
+    def refresh(self):
+        """Push the drawn frame to the panel (auto_refresh is off)."""
+        self._display.refresh()
+
+    @staticmethod
+    def _set_hidden(obj, hidden):
+        if obj.hidden != hidden:
+            obj.hidden = hidden
+
+    def _set_label(self, name, lbl, text, scale, color, cx, cy):
+        """Set text/scale/color only if changed; re-center only if needed."""
+        prev = self._shown.get(name)
+        content_changed = prev is None or prev[0] != text or prev[1] != scale
+        if lbl.text != text:
+            lbl.text = text
+        if lbl.scale != scale:
+            lbl.scale = scale
+        if lbl.color != color:
+            lbl.color = color
+        if content_changed or prev[3] != cx or prev[4] != cy:
+            self._place_center(lbl, cx, cy)
+        self._shown[name] = (text, scale, color, cx, cy)
 
     def update(self, ds):
+        """Draw ds if it differs from what is shown. Returns True if redrawn."""
         key = ds.key()
         if key == self._last_key:
-            return
+            return False
         self._last_key = key
-
-        self.big.hidden = True
-        self.mode.hidden = True
-        self.countdown.hidden = True
-        self.bar.hidden = True
+        self.redraw_count += 1
 
         if ds.screen == motor_logic.SCREEN_DISABLED:
-            self.bg_pal[0] = COLOR_DISABLED_BG
+            if self.bg_pal[0] != COLOR_DISABLED_BG:
+                self.bg_pal[0] = COLOR_DISABLED_BG
+            self._set_hidden(self.bar, True)
+            self._set_hidden(self.countdown, True)
             self._show_stopped(ds, COLOR_WHITE, with_mode=True)
         elif ds.screen == motor_logic.SCREEN_ESTOP:
-            self.bg_pal[0] = COLOR_DISABLED_BG
-            self.big.text = "E-STOPPED"
-            self.big.scale = self.estop_scale
-            self.big.color = COLOR_WHITE
-            self.countdown.text = str(ds.countdown)
+            if self.bg_pal[0] != COLOR_DISABLED_BG:
+                self.bg_pal[0] = COLOR_DISABLED_BG
+            self._set_hidden(self.bar, True)
+            self._set_hidden(self.mode, True)
             # Stack E-STOPPED and the countdown, centered as a block.
-            self._place_center(self.big, self.w / 2, self.h * 0.40)
-            self._place_center(self.countdown, self.w / 2, 0)
-            cd_h = self._ink_height(self.countdown)
-            gap = TEXT_GAP_PX
-            big_h = self._ink_height(self.big)
-            top = (self.h - (big_h + gap + cd_h)) / 2.0
-            self._place_center(self.big, self.w / 2, top + big_h / 2.0)
-            self._place_center(self.countdown, self.w / 2,
-                               top + big_h + gap + cd_h / 2.0)
-            self.big.hidden = False
-            self.countdown.hidden = False
+            big, cd = self.big, self.countdown
+            if big.text != "E-STOPPED":
+                big.text = "E-STOPPED"
+            if big.scale != self.estop_scale:
+                big.scale = self.estop_scale
+            cd_text = str(ds.countdown)
+            if cd.text != cd_text:
+                cd.text = cd_text
+            if cd.scale != self.countdown_scale:
+                cd.scale = self.countdown_scale
+            cd_h = self._ink_height(cd)
+            big_h = self._ink_height(big)
+            top = (self.h - (big_h + TEXT_GAP_PX + cd_h)) / 2.0
+            self._set_label("big", big, "E-STOPPED", self.estop_scale, COLOR_WHITE,
+                            self.w / 2, top + big_h / 2.0)
+            self._set_label("cd", cd, cd_text, self.countdown_scale, COLOR_WHITE,
+                            self.w / 2, top + big_h + TEXT_GAP_PX + cd_h / 2.0)
+            self._set_hidden(big, False)
+            self._set_hidden(cd, False)
         elif ds.screen == motor_logic.SCREEN_ENABLED_STOPPED:
-            self.bg_pal[0] = COLOR_RUNNING_BG
+            if self.bg_pal[0] != COLOR_RUNNING_BG:
+                self.bg_pal[0] = COLOR_RUNNING_BG
+            self._set_hidden(self.bar, True)
+            self._set_hidden(self.countdown, True)
             self._show_stopped(ds, COLOR_YELLOW, with_mode=False)
         else:  # forward / reverse
-            self.bg_pal[0] = COLOR_RUNNING_BG
+            if self.bg_pal[0] != COLOR_RUNNING_BG:
+                self.bg_pal[0] = COLOR_RUNNING_BG
+            self._set_hidden(self.mode, True)
+            self._set_hidden(self.countdown, True)
             if ds.bar_width > 0:
-                self.bar_pal[0] = (COLOR_FORWARD_BAR if ds.screen == motor_logic.SCREEN_FORWARD
-                                   else COLOR_REVERSE_BAR)
-                self.bar.width = ds.bar_width
-                self.bar.hidden = False
-            self.big.text = ds.big_text
-            self.big.scale = self.percent_scale
-            self.big.color = COLOR_WHITE
-            self._place_center(self.big, self.w / 2, self.h / 2)
-            self.big.hidden = False
+                bar_color = (COLOR_FORWARD_BAR if ds.screen == motor_logic.SCREEN_FORWARD
+                             else COLOR_REVERSE_BAR)
+                if self.bar_pal[0] != bar_color:
+                    self.bar_pal[0] = bar_color
+                if self.bar.width != ds.bar_width:
+                    self.bar.width = ds.bar_width
+                self._set_hidden(self.bar, False)
+            else:
+                self._set_hidden(self.bar, True)
+            self._set_label("big", self.big, ds.big_text, self.percent_scale,
+                            COLOR_WHITE, self.w / 2, self.h / 2)
+            self._set_hidden(self.big, False)
+        return True
 
     def _show_stopped(self, ds, color, with_mode):
-        self.big.text = "STOPPED"
-        self.big.scale = self.stopped_scale
-        self.big.color = color
         if not with_mode:
-            self._place_center(self.big, self.w / 2, self.h / 2)
-            self.big.hidden = False
+            # Enabled, speed in deadband: yellow "STOPPED".
+            self._set_hidden(self.mode, True)
+            self._set_label("big", self.big, "STOPPED", self.stopped_scale, color,
+                            self.w / 2, self.h / 2)
+            self._set_hidden(self.big, False)
             return
-        self.mode.text = ds.mode_text
-        # Lay out STOPPED above the mode line, the pair centered vertically.
-        self._place_center(self.big, self.w / 2, 0)
-        self._place_center(self.mode, self.w / 2, 0)
-        big_h = self._ink_height(self.big)
-        mode_h = self._ink_height(self.mode)
-        gap = TEXT_GAP_PX
-        top = (self.h - (big_h + gap + mode_h)) / 2.0
-        self._place_center(self.big, self.w / 2, top + big_h / 2.0)
-        self._place_center(self.mode, self.w / 2, top + big_h + gap + mode_h / 2.0)
-        self.big.hidden = False
-        self.mode.hidden = False
+        # Disabled: lay out "DISABLED" above the mode line, the pair centered vertically.
+        big, mode = self.big, self.mode
+        text = ds.big_text or "DISABLED"
+        scale = self.disabled_scale
+        if big.text != text:
+            big.text = text
+        if big.scale != scale:
+            big.scale = scale
+        if mode.text != ds.mode_text:
+            mode.text = ds.mode_text
+        if mode.scale != self.mode_scale:
+            mode.scale = self.mode_scale
+        big_h = self._ink_height(big)
+        mode_h = self._ink_height(mode)
+        top = (self.h - (big_h + TEXT_GAP_PX + mode_h)) / 2.0
+        self._set_label("big", big, text, scale, color,
+                        self.w / 2, top + big_h / 2.0)
+        self._set_label("mode", mode, ds.mode_text, self.mode_scale, COLOR_WHITE,
+                        self.w / 2, top + big_h + TEXT_GAP_PX + mode_h / 2.0)
+        self._set_hidden(big, False)
+        self._set_hidden(mode, False)
 
 
 def vectorio_rectangle(palette, height):
@@ -359,6 +443,7 @@ def main():
 
     controller = Controller(build_config())
     display = Display()
+    throttle = motor_logic.DisplayThrottle(DISPLAY_MIN_INTERVAL_S, PERCENT_DISPLAY_STEP)
 
     while True:
         now = time.monotonic()
@@ -377,9 +462,14 @@ def main():
         pressed = not switch.value
         controller.update(now, speed_v, mode_v, pressed)
 
-        # 3) Output and display (display only redraws on change).
+        # 3) Output every pass.
         pwm.apply(controller.pulse_us)
-        display.update(controller.display_state(now))
+
+        # 4) Display: throttled, and refreshed only after an actual redraw.
+        ds = controller.display_state(now)
+        if throttle.should_draw(now, ds):
+            if display.update(ds):
+                display.refresh()
 
 
 if __name__ == "__main__":
