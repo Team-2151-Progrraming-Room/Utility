@@ -89,8 +89,8 @@ Replace `COM5` and `firmware.bin` with your port and file name
 # Installing the motor controller software
 
 
-1. Copy `code.py` and `motor_logic.py` to the root of `CIRCUITPY`
-2. Copy `fonts/LeagueGothic-Condensed-72.pcf` to `/fonts/` on the board
-3. Run `circup install adafruit_display_text adafruit_bitmap_font adafruit_ticks` via a serial connection to the REPL
+1. Copy `code.py`, `motor_logic.py`, and `test_logic.py` to the root of `CIRCUITPY`
+2. Copy the `fonts/` directory contents to `/font/` on the board
+3. Copy the `lib/` directory contents to `/lib` on the board
 4. Work through `BENCH_TEST.md` with a pot and a scope or meter (if available) before connecting a motor controller
 
