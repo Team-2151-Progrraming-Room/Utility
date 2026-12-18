@@ -152,7 +152,7 @@ The following commercial parts are needed:
 * 3-pin Molex SL panel mount housing (https://www.mouser.com/en/ProductDetail/Molex/70107-0037)
 * (2) Anderson Power Pole bonded connector housings  with 45A contacts (https://powerwerx.com/anderson-powerpole-connectors-45amp-bonded)
 * (6) #4 1" screws (suitable for plastic) (https://www.mcmaster.com/90380A275)
-* (4) 1.2mm x 4mm long self tapping screws (old laptops are loaded with these sized screws)
+* (4) 3mm x 6-10mm long self tapping screws
 
 A case is available at (https://cad.onshape.com/documents/25abab2971200e9470c59915/w/66fcd828d256bd8adb7e479f/e/0d69af528c6cedef50dcd7e9?page=2&email=chris.herzog%40gmail.com&renderMode=0&uiState=6b2315b8f9739446dc227eb2) or as a STEP file in this repository.
 
