@@ -71,7 +71,8 @@ DEFAULT_HALF_POWER = True     # power-up default: Half
 DISPLAY_ROTATION = 0          # cfg  0 = flipped orientation on this board; 180 = the other way up
 SCREEN_WIDTH = 320
 SCREEN_HEIGHT = 170
-COLOR_DISABLED_BG = 0xB40000  # cfg  medium red, about RGB(180, 0, 0)
+COLOR_DISABLED_BG = 0x6A0DAD  # cfg  purple, RGB(106, 13, 173), disabled screen
+COLOR_ESTOP_BG = 0xB40000     # cfg  medium red, about RGB(180, 0, 0), E-STOPPED screen
 COLOR_RUNNING_BG = 0x000000   # black
 COLOR_WHITE = 0xFFFFFF
 COLOR_YELLOW = 0xFFFF00       # cfg
@@ -429,8 +430,8 @@ class Display:
             self._set_hidden(self.countdown, True)
             self._show_stopped(ds, COLOR_WHITE, with_mode=True)
         elif ds.screen == motor_logic.SCREEN_ESTOP:
-            if self.bg_pal[0] != COLOR_DISABLED_BG:
-                self.bg_pal[0] = COLOR_DISABLED_BG
+            if self.bg_pal[0] != COLOR_ESTOP_BG:
+                self.bg_pal[0] = COLOR_ESTOP_BG
             self._set_hidden(self.bar, True)
             self._set_hidden(self.mode, True)
             # Stack E-STOPPED and the countdown, centered as a block.
