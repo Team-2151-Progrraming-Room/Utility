@@ -51,7 +51,7 @@ Values marked *(cfg)* are settings in the CONFIG section of `code.py`.
 - Stacked-line separation: 18 px (`TEXT_GAP_PX` *(cfg)*), with 4 px minimum edge margin (`TEXT_MARGIN_PX` *(cfg)*).
 - **Disabled:** purple background `0x6A0DAD` (106, 13, 173) *(cfg)*, white `** DISABLED **`, mode line (e.g. "Linear / Half") below it. Top line stays in a fixed vertical position across all four mode strings.
 - **E-stop lockout:** red background `0xB40000` (180, 0, 0) *(cfg)*, white **"E-STOPPED"** with a seconds countdown (5 → 1) below.
-- **Enabled, in deadband:** black background, yellow **"STOPPED"**.
+- **Enabled, in deadband:** black background, purple **"STOPPED"**.
 - **Enabled, forward:** black background, green bar plus percent.
 - **Enabled, reverse:** black background, red bar plus absolute percent.
 - Text centered by drawn pixels; stacked lines don't overlap.
