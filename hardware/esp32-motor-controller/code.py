@@ -75,7 +75,7 @@ COLOR_DISABLED_BG = 0x6A0DAD  # cfg  purple, RGB(106, 13, 173), disabled screen
 COLOR_ESTOP_BG = 0xB40000     # cfg  medium red, about RGB(180, 0, 0), E-STOPPED screen
 COLOR_RUNNING_BG = 0x000000   # black
 COLOR_WHITE = 0xFFFFFF
-COLOR_YELLOW = 0xFFFF00       # cfg
+COLOR_STOPPED_TEXT = 0xB040FF  # cfg  purple, RGB(176, 64, 255), enabled "STOPPED" text on black
 COLOR_FORWARD_BAR = 0x00C000  # cfg  green
 COLOR_REVERSE_BAR = 0xE00000  # cfg  red
 FONT_PATH = "/fonts/LeagueGothic-Condensed-72.pcf"  # cfg  sans-serif bitmap font
@@ -460,7 +460,7 @@ class Display:
                 self.bg_pal[0] = COLOR_RUNNING_BG
             self._set_hidden(self.bar, True)
             self._set_hidden(self.countdown, True)
-            self._show_stopped(ds, COLOR_YELLOW, with_mode=False)
+            self._show_stopped(ds, COLOR_STOPPED_TEXT, with_mode=False)
         else:  # forward / reverse
             if self.bg_pal[0] != COLOR_RUNNING_BG:
                 self.bg_pal[0] = COLOR_RUNNING_BG
@@ -483,7 +483,7 @@ class Display:
 
     def _show_stopped(self, ds, color, with_mode):
         if not with_mode:
-            # Enabled, speed in deadband: yellow "STOPPED".
+            # Enabled, speed in deadband: purple "STOPPED".
             self._set_hidden(self.mode, True)
             self._set_label("big", self.big, "STOPPED", self.stopped_scale, color,
                             self.w / 2, self.h / 2)
