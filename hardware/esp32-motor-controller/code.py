@@ -79,7 +79,7 @@ COLOR_FORWARD_BAR = 0x00C000  # cfg  green
 COLOR_REVERSE_BAR = 0xE00000  # cfg  red
 FONT_PATH = "/fonts/LeagueGothic-Condensed-72.pcf"  # cfg  sans-serif bitmap font
 TEXT_MARGIN_PX = 4            # cfg  minimum gap between text and screen edges
-TEXT_GAP_PX = 4               # cfg  vertical gap between STOPPED and the mode line / countdown
+TEXT_GAP_PX = 18             # cfg  vertical gap between STOPPED and the mode line / countdown
 STOPPED_TEXT_HEIGHT_FRAC = 0.75   # cfg  target text height (fraction of screen height)
 STOPPED_MAX_SCALE = 2         # cfg  integer scale limit for STOPPED / E-STOPPED
 PERCENT_TEXT_HEIGHT_FRAC = 0.75   # cfg
@@ -207,8 +207,8 @@ class Display:
         else:
             stopped_max, pct_max = FALLBACK_STOPPED_SCALE, FALLBACK_PERCENT_SCALE
             mode_scale, cd_scale = FALLBACK_MODE_LINE_SCALE, FALLBACK_COUNTDOWN_SCALE
-        # Red disabled screen says "DISABLED"; sized to fit the width on its own.
-        self.disabled_scale = fit_scale(font, "DISABLED", max_w,
+        # Red disabled screen says "** DISABLED **"; sized to fit the width on its own.
+        self.disabled_scale = fit_scale(font, "** DISABLED **", max_w,
                                         int(self.h * STOPPED_TEXT_HEIGHT_FRAC), stopped_max)
         # Yellow "STOPPED" (enabled, speed in deadband) keeps its own size.
         self.stopped_scale = fit_scale(font, "STOPPED", max_w,
@@ -242,6 +242,21 @@ class Display:
         self.root.append(self.countdown)
 
         self._display.root_group = self.root
+
+        # Screens that stack a second line (disabled: mode line; e-stop:
+        # countdown) must fit the big text PLUS the tallest second line, with
+        # TEXT_MARGIN_PX left above and below. The "g" in "Log / Half" and
+        # "Log / Full" has a descender, so those mode lines are taller.
+        self.mode_block_h = self._tallest_ink(
+            self.mode, self.mode_scale,
+            ("Linear / Half", "Linear / Full", "Log / Half", "Log / Full"))
+        self.countdown_block_h = self._tallest_ink(
+            self.countdown, self.countdown_scale, ("5", "4", "3", "2", "1"))
+        self.disabled_scale = self._fit_stacked_scale(
+            self.big, "** DISABLED **", self.disabled_scale, self.mode_block_h)
+        self.estop_scale = self._fit_stacked_scale(
+            self.big, "E-STOPPED", self.estop_scale, self.countdown_block_h)
+
         self._last_key = None
         self._shown = {}          # label -> (text, scale, color, cx, cy)
         self.redraw_count = 0
@@ -287,6 +302,75 @@ class Display:
     def _ink_height(self, lbl):
         left, top, right, bottom = self._ink_extents(lbl)
         return (bottom - top) * lbl.scale
+
+    def _ink_top_offset(self, lbl):
+        """Distance in screen px from the label's y to the top of its ink."""
+        return self._ink_extents(lbl)[1] * lbl.scale
+
+    def _tallest_ink(self, lbl, scale, texts):
+        """Tallest ink height (screen px) of lbl across texts, at scale."""
+        old_text, old_scale = lbl.text, lbl.scale
+        tallest = 0
+        for t in texts:
+            lbl.text = t
+            lbl.scale = scale
+            tallest = max(tallest, self._ink_height(lbl))
+        lbl.text = old_text
+        lbl.scale = old_scale
+        return tallest
+
+    def _fit_stacked_scale(self, lbl, text, scale, second_h):
+        """Largest scale (<= scale, >= 1) at which text stacked above a second
+        line of height second_h fits between the top and bottom margins."""
+        avail = self.h - 2 * TEXT_MARGIN_PX - TEXT_GAP_PX - second_h
+        old_text, old_scale = lbl.text, lbl.scale
+        lbl.text = text
+        while scale > 1:
+            lbl.scale = scale
+            if self._ink_height(lbl) <= avail:
+                break
+            scale -= 1
+        lbl.text = old_text
+        lbl.scale = old_scale
+        return scale
+
+    def _stack_top(self, big_h, second_block_h):
+        """Top row of the big text when it is stacked above a second-line
+        area of height second_block_h, the whole block centered vertically
+        and kept inside the top/bottom margins."""
+        block_h = big_h + TEXT_GAP_PX + second_block_h
+        top = (self.h - block_h) / 2.0
+        top = max(top, float(TEXT_MARGIN_PX))
+        top = min(top, self.h - TEXT_MARGIN_PX - block_h)
+        return top
+
+    def _place_ink_top(self, lbl, cx, ink_top):
+        """Center lbl horizontally on cx with the top of its ink at ink_top."""
+        lbl.anchor_point = (0.5, 0.5)
+        bb = lbl.bounding_box
+        left, top, right, bottom = self._ink_extents(lbl)
+        s = lbl.scale
+        box_cx = (bb[0] + bb[2] / 2.0) * s
+        ink_cx = (left + right) / 2.0 * s
+        x = int(round(cx + box_cx - ink_cx))
+        box_cy = (bb[1] + bb[3] / 2.0) * s
+        y = int(round(ink_top + box_cy - top * s))
+        if lbl.anchored_position != (x, y):
+            lbl.anchored_position = (x, y)
+
+    def _set_label_top(self, name, lbl, text, scale, color, cx, ink_top):
+        """Like _set_label, but positions by the top of the ink."""
+        prev = self._shown.get(name)
+        content_changed = prev is None or prev[0] != text or prev[1] != scale
+        if lbl.text != text:
+            lbl.text = text
+        if lbl.scale != scale:
+            lbl.scale = scale
+        if lbl.color != color:
+            lbl.color = color
+        if content_changed or prev[3] != cx or prev[4] != ink_top or lbl.anchor_point != (0.5, 0.5):
+            self._place_ink_top(lbl, cx, ink_top)
+        self._shown[name] = (text, scale, color, cx, ink_top)
 
     def _place_center(self, lbl, cx, cy):
         """Center the visible ink of lbl on (cx, cy).
@@ -360,13 +444,14 @@ class Display:
                 cd.text = cd_text
             if cd.scale != self.countdown_scale:
                 cd.scale = self.countdown_scale
-            cd_h = self._ink_height(cd)
+            # Fixed block based on the tallest countdown digit, so E-STOPPED
+            # and the top of the countdown stay put as the count changes.
             big_h = self._ink_height(big)
-            top = (self.h - (big_h + TEXT_GAP_PX + cd_h)) / 2.0
-            self._set_label("big", big, "E-STOPPED", self.estop_scale, COLOR_WHITE,
-                            self.w / 2, top + big_h / 2.0)
-            self._set_label("cd", cd, cd_text, self.countdown_scale, COLOR_WHITE,
-                            self.w / 2, top + big_h + TEXT_GAP_PX + cd_h / 2.0)
+            top = self._stack_top(big_h, self.countdown_block_h)
+            self._set_label_top("big", big, "E-STOPPED", self.estop_scale, COLOR_WHITE,
+                                self.w / 2, top)
+            self._set_label_top("cd", cd, cd_text, self.countdown_scale, COLOR_WHITE,
+                                self.w / 2, top + big_h + TEXT_GAP_PX)
             self._set_hidden(big, False)
             self._set_hidden(cd, False)
         elif ds.screen == motor_logic.SCREEN_ENABLED_STOPPED:
@@ -403,9 +488,12 @@ class Display:
                             self.w / 2, self.h / 2)
             self._set_hidden(self.big, False)
             return
-        # Disabled: lay out "DISABLED" above the mode line, the pair centered vertically.
+        # Disabled: "DISABLED" above the mode line. The block is sized from the
+        # tallest of the four mode lines and both lines are placed by the top
+        # of their ink, so "DISABLED" and the mode line stay in the same place
+        # (and inside the margins) whether the mode line has a descender or not.
         big, mode = self.big, self.mode
-        text = ds.big_text or "DISABLED"
+        text = ds.big_text or "** DISABLED **"
         scale = self.disabled_scale
         if big.text != text:
             big.text = text
@@ -416,12 +504,10 @@ class Display:
         if mode.scale != self.mode_scale:
             mode.scale = self.mode_scale
         big_h = self._ink_height(big)
-        mode_h = self._ink_height(mode)
-        top = (self.h - (big_h + TEXT_GAP_PX + mode_h)) / 2.0
-        self._set_label("big", big, text, scale, color,
-                        self.w / 2, top + big_h / 2.0)
-        self._set_label("mode", mode, ds.mode_text, self.mode_scale, COLOR_WHITE,
-                        self.w / 2, top + big_h + TEXT_GAP_PX + mode_h / 2.0)
+        top = self._stack_top(big_h, self.mode_block_h)
+        self._set_label_top("big", big, text, scale, color, self.w / 2, top)
+        self._set_label_top("mode", mode, ds.mode_text, self.mode_scale, COLOR_WHITE,
+                            self.w / 2, top + big_h + TEXT_GAP_PX)
         self._set_hidden(big, False)
         self._set_hidden(mode, False)
 

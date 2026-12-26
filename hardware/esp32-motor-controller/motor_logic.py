@@ -322,7 +322,7 @@ class Controller:
                 remaining = self.lockout_until - now
                 secs = int(math.ceil(remaining - 1e-9))
                 return DisplayState(SCREEN_ESTOP, "E-STOPPED", countdown=max(secs, 1))
-            return DisplayState(SCREEN_DISABLED, "DISABLED", mode_text=self.mode_text())
+            return DisplayState(SCREEN_DISABLED, "** DISABLED **", mode_text=self.mode_text())
         pct = round_percent(self.output)
         if pct == 0:
             return DisplayState(SCREEN_ENABLED_STOPPED, "STOPPED")
