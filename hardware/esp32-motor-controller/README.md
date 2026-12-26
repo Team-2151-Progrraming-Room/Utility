@@ -147,7 +147,7 @@ python3 -m py_compile code.py motor_logic.py
 The following commercial parts are needed:
 
 * Lilygo T-Display-S3 (https://www.amazon.com/dp/B09J112YR7)
-* Joystick module (https://www.amazon.com/dp/B0F6SXBGMK)
+* Joystick module (https://www.amazon.com/dp/B0F6SXBGMK - adequate but it reaches full values after about 60% of the travel in each direction so alternative joysticks might be worth investigating with corresponding updates to the CAD to mount them)
 * 5V regulator (this is a very common LM 2596 variant) https://www.ebay.com/itm/227416244917)
 * 3-pin Molex SL panel mount housing (https://www.mouser.com/en/ProductDetail/Molex/70107-0037)
 * (2) Anderson Power Pole bonded connector housings  with 45A contacts (https://powerwerx.com/anderson-powerpole-connectors-45amp-bonded)
