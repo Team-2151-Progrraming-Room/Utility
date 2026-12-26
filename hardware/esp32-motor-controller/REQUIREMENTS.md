@@ -44,12 +44,13 @@ Values marked *(cfg)* are settings in the CONFIG section of `code.py`.
 ## Output Mapping
 - **Linear:** straight-line mapping.
 - **Log:** audio taper, out = (e^(kx) − 1) / (e^k − 1), k = 3.0 *(cfg)*.
-- **Half:** output scaled by 50% *(cfg)* → about 1250–1750 µs.
+- **Half:** output scaled by 50% *(cfg)* across the full joystick travel → about 1250–1750 µs.
 
 ## Display (320 × 170, rotation 0 *(cfg)*)
-- Font: League Gothic Condensed 72 px, up to 2× scale, auto-fit to the screen.
-- **Disabled:** red background (180, 0, 0), white **"DISABLED"**, mode line (e.g. "Linear / Half") below it. *(Changed from "STOPPED" on Dec 17, 2026.)*
-- **E-stop lockout:** red background, white **"E-STOPPED"** with a seconds countdown (5 → 1) below.
+- Font: League Gothic Condensed 72 px, auto-fit to the screen (1× on stacked screens so descenders like "g" in "Log" never clip; 2× on single-line screens).
+- Stacked-line separation: 18 px (`TEXT_GAP_PX` *(cfg)*), with 4 px minimum edge margin (`TEXT_MARGIN_PX` *(cfg)*).
+- **Disabled:** purple background `0x6A0DAD` (106, 13, 173) *(cfg)*, white `** DISABLED **`, mode line (e.g. "Linear / Half") below it. Top line stays in a fixed vertical position across all four mode strings.
+- **E-stop lockout:** red background `0xB40000` (180, 0, 0) *(cfg)*, white **"E-STOPPED"** with a seconds countdown (5 → 1) below.
 - **Enabled, in deadband:** black background, yellow **"STOPPED"**.
 - **Enabled, forward:** black background, green bar plus percent.
 - **Enabled, reverse:** black background, red bar plus absolute percent.
