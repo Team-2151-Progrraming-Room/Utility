@@ -164,7 +164,7 @@ A case is available at (https://cad.onshape.com/documents/25abab2971200e9470c599
 
 ## 1. Download the firmware
 Download the 10.3.2 `.bin` from the
-[CircuitPython LilyGO T-Display-S3 page](https://circuitpython.org/board/lilygo_tdisplay_s3/) - yoiu may need to go into archived versions to find this release
+[CircuitPython LilyGO T-Display-S3 page](https://circuitpython.org/board/lilygo_tdisplay_s3/) - you may need to go into archived versions to find this release as thge 11.x version hads some issues (see above)
 
 ## 2. Enter bootloader mode
 Hold the **BOOT** button (GPIO0), then tap **RST**, or plug in USB while holding BOOT, and release
