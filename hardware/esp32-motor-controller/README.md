@@ -195,7 +195,7 @@ Replace `COM5` and `firmware.bin` with your port and file name
 
 ## 4. Finish
 1. Unplug and re-plug the USB cable
-2. A `CIRCUITPY` drive appears
+2. You'll see some activity on the screen and a `CIRCUITPY` drive appears
 3. Use a serial console (Mu, Thonny, or PuTTY) to reach the REPL (CircuitPython's interactive Python prompt - Read-Eval-Print Loop) if needed
 
 
