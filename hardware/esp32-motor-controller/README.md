@@ -167,8 +167,9 @@ Download the 10.3.2 `.bin` from the
 [CircuitPython LilyGO T-Display-S3 page](https://circuitpython.org/board/lilygo_tdisplay_s3/) - you may need to go into archived versions to find this release as thge 11.x version hads some issues (see above)
 
 ## 2. Enter bootloader mode
-Hold the **BOOT** button (GPIO0), then tap **RST**, or plug in USB while holding BOOT, and release
-The board appears as a serial port
+Hold the **BOOT** button (GPIO0), then tap **RST**, or plug in USB while holding BOOT, and release the **BOOT** button
+
+The board appears as a USB serial port
 
 The small hole in the top part of the case allows the use of a paperclip to reach the **BOOT** button without disassembly of the controller
 
@@ -178,7 +179,7 @@ Note:  The display will be dark during this entire operation.
 
 ### Option A: Browser (easiest)
 1. Open the [Adafruit WebSerial ESPTool](https://adafruit.github.io/Adafruit_WebSerial_ESPTool/) in Chrome, Brave, or Edge
-2. Click **Connect** and select the port
+2. Set the speed at 115200 baud and click **Connect** and select the port
 3. Click **Erase**
 4. Program the `.bin` file at offset `0x0`
 
