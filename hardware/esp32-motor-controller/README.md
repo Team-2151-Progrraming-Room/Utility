@@ -82,6 +82,7 @@ CIRCUITPY/
   fonts/
     LeagueGothic-Condensed-72.pcf
 ```
+Once the files have been coied to the board, it will reboot.  After booting, it should display the purple background "** DISABLED **" screen.
 
 
 ### Font Details
