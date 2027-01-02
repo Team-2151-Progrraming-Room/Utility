@@ -1,4 +1,4 @@
- T-Display-S3 PWM Motor Controller (FRC Team 2151)
+# T-Display-S3 PWM Motor Controller (FRC Team 2151)
 
 CircuitPython firmware that turns a LilyGO T-Display-S3 into a servo-style PWM
 controller for a SPARK MAX or Talon-series controller (including TalonFX and TalonFXS), with a speed input, configuration via joystick input, an enable/disable switch, and a status display.
