@@ -55,7 +55,7 @@ motor controller GND (PWM cable ground), and 12VDC inputs.
 | GPIO12 | `board.IO12` | PWM output to SPARK MAX / Talon SRX signal. Needs the hardware pull-down so the line stays low during boot (10k resistor to ground should be fine)|
 | GPIO2 | `board.IO2` | Analog speed input, 0-3.3 V, read directly (no divider). 1.65 V = stop - this is the Y joystick axis as mounted in the controller |
 | GPIO1 | `board.IO1` | Analog 3-position mode input, 0-3.3 V, read directly. down < 0.3 V, center about 1.65 V, up > 3.0 V  - this is the X joystick access |
-| GPIO3 | `board.IO3` | Enable/disable pushbutton to GND, active low. Internal pull-up is enabled in software |
+| GPIO3 | `board.IO3` | Joystick button - Enable/disable pushbutton to GND, active low. Internal pull-up is enabled in software |
 
 Power the board at 12V via either of the red/black pairs of the APP connectors at the end of the handle (all regulation is handled internally). The other conenctor can be used to pass power to the motor and uses a large gauge internal connection to supply full power to the associated motor.  The PWM output is 3.3 V logic, which SPARK MAX and
 Talon-series normally accept.
@@ -127,14 +127,14 @@ The scale used is the largest one up to the max that fits the width.
 
 ## Behaviour summary
 
-- Power-up: output disabled (no pulses, line low), Linear, Half. Screen: red, STOPPED, "Linear / Half".
-- Press GPIO3 while the speed input is in the deadband and held for the debounce time: enabled.
-- Press GPIO3 while enabled: disabled immediately on the first low reading.
-  - Speed outside the deadband: e-stop. Screen shows E-STOPPED and a countdown; enable and GPIO1 are blocked for 5 s.
-  - Speed inside the deadband: normal disable, STOPPED screen, re-enable allowed after debounce.
-- GPIO1 (only while disabled and not locked out): entering up toggles Linear/Log, entering down toggles Full/Half. It must be seen at center after power-up, after any disable, and after a lockout ends. After that, direct up-to-down or down-to-up moves count.
-- The press that enables is ignored while still held, so holding the button does not immediately disable again. Release it before the next press.
-- A switch held low at power-up is ignored until it has been released once.
+- Power-up: output disabled (no pulses, line low), set for Linear mode and Half power scaling. Screen: purple, "** DISABLED **", "Linear / Half".
+- Pressing the joystick button (GPIO3) while the speed input is in the deadband and held for the debounce time will enable the PWM output
+- Pressing the joystick button while enabled will immediately disable the output on the first low reading.
+  - If speed either in forward or reverse (outside the joystick deadband - GPIO2): E-stop. Screen shows E-STOPPED and a 5 second countdown will be displayed with and all joystick inputs locked-out during this time.
+  - If the motor is stopped (inside the joystick deadband): normal disable, back to "** "DISABLED **"" screen, re-enable allowed after debounce.
+- Moving the joystick up/down (GPIO1) while disabled and not locked out: moving up toggles Linear/Log speed curves (modifying the response curve of the joystick for either linear control or logarithmic curved for more low speed control), moving down toggles Full/Half power scaling (either full speed at full travel or cutting the motor speed by 50% for any joystick speed position for even more low speed motor control or power limiting for testing). Joystick must be seen at center after power-up, after any disable, or after a lockout ends to change configuration settings. After that, center-to-down or center-to-up moves are active.
+- A joystick press that enables motor control is ignored while still held so holding the button does not immediately disable again. It must be released to enable the disable or E-stop functionality.
+- The joystick switch pressed at power-up is ignored until it has been released.
 
 ## Desktop tests
 
@@ -151,7 +151,7 @@ The following commercial parts are needed:
 * Joystick module (https://www.amazon.com/dp/B0F6SXBGMK - adequate but it reaches full values after about 60% of the travel in each direction so alternative joysticks might be worth investigating with corresponding updates to the CAD to mount them)
 * 5V regulator (this is a very common LM 2596 variant) https://www.ebay.com/itm/227416244917)
 * 3-pin Molex SL panel mount housing (https://www.mouser.com/en/ProductDetail/Molex/70107-0037)
-* (2) Anderson Power Pole bonded connector housings  with 45A contacts (https://powerwerx.com/anderson-powerpole-connectors-45amp-bonded)
+* (2) Anderson Power Pole bonded connector housings  with 30A contacts (https://powerwerx.com/anderson-powerpole-connectors-45amp-bonded)
 * (6) #4 1" screws (suitable for plastic) (https://www.mcmaster.com/90380A275)
 * (4) M3 x 6-10mm long or #4 X 3/8" self tapping screws (https://www.mcmaster.com/99461A941 or https://www.mcmaster.com/90380A108)
 
