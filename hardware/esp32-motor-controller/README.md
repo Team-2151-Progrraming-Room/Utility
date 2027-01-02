@@ -194,9 +194,12 @@ esptool.py --chip esp32s3 --port COM5 write_flash -z 0x0 firmware.bin
 ```
 Replace `COM5` and `firmware.bin` with your port and file name
 
-## 4. Finish
+## 4. Reboot
 1. Unplug and re-plug the USB cable
 2. You'll see some activity on the screen and a `CIRCUITPY` drive appears
-3. Use a serial console (Mu, Thonny, or PuTTY) to reach the REPL (CircuitPython's interactive Python prompt - Read-Eval-Print Loop) if needed
 
+## 5. Install Motor Controller Software
+1. Copy code.py and motor_logic.py as well as the contents of the lib/ and fonts/ to the root drive on the 'CIRCUITPY' drive
+2. The board should automatically reboot and a purple screen showing "** DISABLED **" and "Linear / Half" shoudl display after a brief boot sequence
+3. The board is ready to go!
 
