@@ -200,6 +200,6 @@ Replace `COM5` and `firmware.bin` with your port and file name
 
 ## 5. Install Motor Controller Software
 1. Copy code.py and motor_logic.py as well as the contents of the lib/ and fonts/ to the root drive on the 'CIRCUITPY' drive
-2. The board should automatically reboot and a purple screen showing "** DISABLED **" and "Linear / Half" shoudl display after a brief boot sequence
+2. The board should automatically reboot and a purple screen showing "** DISABLED **" and "Linear / Half" should display after a brief boot sequence
 3. The board is ready to go!
 
